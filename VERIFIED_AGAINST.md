@@ -2,7 +2,7 @@
 
 Checked **2026-12-23 UTC** with CPython 3.14.9, `databento==0.94.0`, `databento-dbn==0.79.0`, and `pytest==9.2.0`. The [dependency pins](requirements.txt) match the installed distributions.
 
-**Scope.** Four local checks passed with synthetic records. Six authenticated Historical API requests returned four schema lists, one daily condition response, and one symbol resolution response. No market data was downloaded or streamed.
+**Scope.** Four local SDK checks used synthetic records. Authenticated Historical checks covered schema lists, date ranges, daily conditions, symbol resolution and cost estimates. No market data was downloaded or streamed.
 
 ## DBN v3 round-trip
 
@@ -40,6 +40,8 @@ The pinned bindings expose the following names and values. The final column appl
 
 A slow-reader warning signals lag. Error 7 confirms skipped records even though the session continues. Error 8 ends the session. The synthetic files round-tripped all three codes.
 
+In synthetic CLI checks, `triage_parity.py` reported `L1_LOCAL_ISSUE` for all three Live signals. Errors 7 and 8 each took priority over a later warning. The local dwell rule flagged the 50 ms maximum with six samples but left five unflagged. A wider Historical file alone gave `NO_ISSUE`, an instrument absent from Live gave `INCONCLUSIVE`, and an interior omission in otherwise matching, finalized fixtures gave `L2_ESCALATE`.
+
 `databento.RecordFlags` values are `F_LAST=128`, `F_TOB=64`, `F_SNAPSHOT=32`, `F_MBP=16`, `F_BAD_TS_RECV=8`, `F_MAYBE_BAD_BOOK=4`, and `F_PUBLISHER_SPECIFIC=2`. Test individual bits with a mask such as `record.flags & databento.RecordFlags.F_SNAPSHOT`.
 
 ## Authenticated Historical metadata checks
@@ -60,9 +62,14 @@ Two `XNAS.ITCH` requests covered the same UTC day, 2025-01-06.
 
 Inspect each symbol’s intervals and the unresolved lists. A nonempty `result` can include an unresolved symbol, and status 2 can coexist with a valid mapping.
 
+Two further observations came from a `GLBX.MDP3` check for 2025-01-06 UTC.
+
+- `metadata.get_dataset_range()` returned a dictionary with `start`, `end` and `schema`. UTC strings had nanosecond precision. The dataset began at `2010-06-06T00:00:00.000000000Z`, while `schema["mbo"]["start"]` was `2017-05-21T00:00:00.000000000Z`. Each schema has its own bounds.
+- `symbology.resolve()` with one parent, `ES.FUT`, returned `status=0` and empty `partial` and `not_found` lists. `symbols` contained `ES.FUT`. The 41 child keys in `result` each had one interval with a string instrument ID. There was no literal `ES.FUT` result key.
+
 ## Documented bounds and response fields
 
-Offline SDK checks confirmed that Python dates and ISO strings serialize identically. The authenticated checks used ISO strings. The range endpoint and other condition and resolution statuses below are documented behavior.
+Offline SDK checks confirmed that Python dates and ISO strings serialize identically. The authenticated checks used ISO strings. The table includes documented statuses beyond those observed above.
 
 | Method | Contract to check |
 | --- | --- |
